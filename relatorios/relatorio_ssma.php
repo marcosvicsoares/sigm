@@ -5,7 +5,7 @@
  * Versão 1.0
  */
 require_once(__DIR__ . '/../auth.php');
-checkPageAccess(array_unique(array_merge($acesso_gerencial, $acesso_seguranca, $acesso_treinamentos)));
+checkPageAccess(array_unique(array_merge($acesso_gerencial, $acesso_seguranca, $acesso_treinamentos)), true);
 require_once(__DIR__ . '/../cfg/config.php');
 require_once(__DIR__ . '/../cfg/logic.php');
 

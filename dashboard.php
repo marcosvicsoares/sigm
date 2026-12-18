@@ -6,6 +6,25 @@ require_once(__DIR__ . '/helpers/rdo_indicadores.php');
 $exibir_alerta_unificado = $exibir_alerta_unificado ?? false;
 $m3_hora_efetivo = $m3_hora_efetivo ?? 0;
 $df_valor = $df_valor ?? 0;
+$grupos_cargo_menu = [];
+foreach ($grupos_acesso as $grupo_acesso_menu => $rotulo_acesso_menu) {
+    $cargos_grupo_menu = ${'acesso_' . $grupo_acesso_menu} ?? [];
+    if (is_array($cargos_grupo_menu) && in_array($cargo_usuario, $cargos_grupo_menu, true)) {
+        $grupos_cargo_menu[] = $grupo_acesso_menu;
+    }
+}
+$modulos_menu = listarModulosMenu(
+    $conn,
+    (string)$cargo_usuario,
+    (bool)$is_master,
+    $grupos_cargo_menu,
+    (string)$mat
+);
+$modulos_menu_por_secao = [];
+foreach ($modulos_menu as $item_modulo) {
+    $modulos_menu_por_secao[$item_modulo['secao']][] = $item_modulo;
+}
+$secoes_menu_renderizacao = array_keys(secoesNavegacao());
 
 // Alerta Geral de Assinaturas Pendentes (Visão do DP/Master)
 $exibir_alerta_assinaturas_geral = false;
@@ -386,81 +405,36 @@ while ($row = $result_alerta->fetch_assoc()) {
         <div class="nav-section">Principal</div>
         <a href="dashboard.php" class="nav-item active"><i class="bi bi-grid-1x2-fill"></i> Dashboard</a>
 
-        <?php if (in_array($cargo_usuario, array_merge($acesso_operacional, $acesso_logistico, $acesso_gerencial, $acesso_supervisao))): ?>
-        <div class="nav-section" style="margin-top:0.5rem;">Operacional</div>
-        <a href="producao/producao.php" class="nav-item"><i class="bi bi-hammer"></i> Produção</a>
-        <a href="rdo/listar_rdos.php" class="nav-item"><i class="bi bi-journal-text"></i> RDO Digital</a>
-        <a href="RelatorioDiario/index.php" class="nav-item"><i class="bi bi-clipboard-data"></i> Relatório Diário</a>
-        <a href="rdo/dashboard_bicos_pato.php" class="nav-item"><i class="bi bi-speedometer2"></i> Dashboard dos bicos de pato</a>
-        <a href="manutencao/solicitar_servico.php" class="nav-item"><i class="bi bi-tools"></i> Solicitar Manutenção</a>
-        <?php if (in_array($cargo_usuario, $acesso_qualidade)): ?>
-        <a href="qualidade/dashboard_qualidade.php" class="nav-item"><i class="bi bi-shield-check"></i> Qualidade</a>
-        <?php endif; ?>
-        <?php endif; ?>
-
-        <?php if (in_array($cargo_usuario, $acesso_supervisao)): ?>
-        <a href="relatorios.php" class="nav-item"><i class="bi bi-bar-chart-line"></i> Relatórios BI</a>
-        <?php endif; ?>
-
-        <?php if (in_array($cargo_usuario, array_merge($acesso_tecnico, $acesso_mecanica, $acesso_eletrica))): ?>
-        <div class="nav-section" style="margin-top:0.5rem;">Ordem de Serviço</div>
-        <a href="manutencao/executar_os.php" class="nav-item"><i class="bi bi-gear-wide-connected"></i> Ordens</a>
-        <?php endif; ?>
-
-        <?php if (in_array($cargo_usuario, $acesso_tecnico)): ?>
-        <div class="nav-section" style="margin-top:0.5rem;">Manutenção</div>
-        <a href="manutencao/gerenciar_os.php" class="nav-item"><i class="bi bi-gear-wide-connected"></i> Gestão de Manutenção</a>
-        <?php endif; ?>
-
-        <?php if (in_array($cargo_usuario, $acesso_logistico)): ?>
-        <div class="nav-section" style="margin-top:0.5rem;">Logística</div>
-        <a href="frotas/frota.php" class="nav-item"><i class="bi bi-truck"></i> Controle de Frotas</a>
-        <?php endif; ?>
-
-        <?php if ($is_almoxarife || in_array($cargo_usuario, $acesso_almoxarife)): ?>
-        <div class="nav-section" style="margin-top:0.5rem;">Suprimentos</div>
-        <a href="almoxarifado/almoxarifado_dashboard.php" class="nav-item"><i class="bi bi-box-seam-fill"></i> Almoxarifado</a>
-        <?php endif; ?>
-        <?php if (in_array($cargo_usuario, $acesso_administrativo)): ?>
-        <a href="Compras/facilities.php" class="nav-item"><i class="bi bi-building"></i> Facilities</a>
-        <?php endif; ?>
-
-        <?php if ($is_seguranca || in_array($cargo_usuario, $acesso_seguranca)): ?>
-        <div class="nav-section" style="margin-top:0.5rem;">Segurança</div>
-        <a href="seguranca/seguranca_dashboard.php" class="nav-item"><i class="bi bi-shield-shaded"></i> SSMA</a>
-        <?php endif; ?>
-
-        <?php if ($is_logistico || in_array($cargo_usuario, $acesso_logistico)): ?>
-        <a href="seguranca/visualizar_credencial.php?matricula=<?= rawurlencode($mat) ?>" target="_blank" class="nav-item">
-            <i class="bi bi-person-badge"></i> Credencial Digital
-            <span class="badge-nav">VIEW</span>
+        <div class="nav-section" style="margin-top:0.5rem;">Canais</div>
+        <a href="https://plusmineral.com.br/canaldedenuncias/" target="_blank" rel="noopener noreferrer" class="nav-item">
+            <i class="bi bi-megaphone"></i> Canal de Denúncias
+            <span class="badge-nav" style="background:rgba(200,169,110,0.15);color:var(--ore);font-size:0.55rem;">EXTERNO</span>
         </a>
-        <?php endif; ?>
 
-        <?php if (in_array($cargo_usuario, $acesso_dp)): ?>
-        <div class="nav-section" style="margin-top:0.5rem;">Recursos Humanos</div>
-        <a href="dp/gestao_dp.php" class="nav-item"><i class="bi bi-people-fill"></i> Gestão de Pessoal (DP)</a>
-        <a href="dp/ponto.php" class="nav-item"><i class="bi bi-calendar3"></i> Ponto Eletrônico</a>
-        <?php endif; ?>
-
-        <?php if (in_array($cargo_usuario, $acesso_gerencial)): ?>
-        <div class="nav-section" style="margin-top:0.5rem;">Gerência</div>
+        <?php foreach ($secoes_menu_renderizacao as $secao_modulo):
+            $links_modulo = $modulos_menu_por_secao[$secao_modulo] ?? [];
+            $exibir_metas = $secao_modulo === 'Gerência'
+                && in_array($cargo_usuario, $acesso_gerencial, true);
+            if ($links_modulo === [] && !$exibir_metas) {
+                continue;
+            }
+        ?>
+        <div class="nav-section" style="margin-top:0.5rem;"><?= htmlspecialchars($secao_modulo, ENT_QUOTES, 'UTF-8') ?></div>
+        <?php foreach ($links_modulo as $link_modulo): ?>
+        <a href="<?= htmlspecialchars($link_modulo['url'], ENT_QUOTES, 'UTF-8') ?>" class="nav-item" <?= $link_modulo['target'] === '_blank' ? 'target="_blank" rel="noopener noreferrer"' : '' ?>>
+            <i class="<?= htmlspecialchars($link_modulo['icone'], ENT_QUOTES, 'UTF-8') ?>"></i> <?= htmlspecialchars($link_modulo['nome'], ENT_QUOTES, 'UTF-8') ?>
+        </a>
+        <?php endforeach; ?>
+        <?php if ($exibir_metas): ?>
         <a href="admin/configuracoes_metas.php" class="nav-item"><i class="bi bi-sliders"></i> Metas do Sistema</a>
-        <a href="../relatorios/relatorio_executivo.php" class="nav-item"><i class="bi bi-bar-chart-line"></i> Relatório Executivo</a>
-        <a href="../relatorios/calendario.php" class="nav-item"><i class="bi bi-calendar3"></i> Calendário</a>
         <?php endif; ?>
+        <?php endforeach; ?>
 
         <?php if (in_array($cargo_usuario, $acesso_master)): ?>
         <div class="nav-section" style="margin-top:0.5rem;color:var(--danger);">Master</div>
         <a href="admin/admin_usuarios.php" class="nav-item" style="color:rgba(244,160,160,0.7)"><i class="bi bi-shield-lock-fill" style="color:var(--danger)"></i> Gerenciar Usuários</a>
         <a href="admin/logs_sistema.php" class="nav-item" style="color:rgba(244,160,160,0.7)"><i class="bi bi-terminal" style="color:var(--danger)"></i> Logs</a>
         <?php endif; ?>
-
-        <div class="nav-section" style="margin-top:0.5rem;">Canais</div>
-        <a href="https://plusmineral.com.br/canaldedenuncias/" target="_blank" class="nav-item">
-            <i class="bi bi-megaphone"></i> Canal de Denúncias
-            <span class="badge-nav" style="background:rgba(200,169,110,0.15);color:var(--ore);font-size:0.55rem;">EXTERNO</span>
-        </a>
     </div>
 
     <div class="sidebar-footer">
@@ -627,7 +601,7 @@ while ($row = $result_alerta->fetch_assoc()) {
     <?php endif; ?>
     
     
-    <?php if ($tem_obstrucao): ?>
+    <?php if (($is_supervisor || $is_lider) && !empty($mapa_bicos)): ?>
     <div class="alert-box danger mb-2">
         <i class="bi bi-exclamation-octagon-fill alert-icon"></i>
         <div style="flex:1;">

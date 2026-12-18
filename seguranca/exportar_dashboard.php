@@ -22,7 +22,7 @@ foreach ([$acesso_seguranca ?? null, $acesso_administrativo ?? null, $acesso_mas
         $gruposPermitidos = array_merge($gruposPermitidos, $grupo);
     }
 }
-checkPageAccess($gruposPermitidos);
+checkPageAccess($gruposPermitidos, true);
 require_once(__DIR__ . '/../cfg/config.php');
 
 if (!class_exists(ZipArchive::class) || !extension_loaded('gd')) {

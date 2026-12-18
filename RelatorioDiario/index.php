@@ -4,8 +4,6 @@ require_once(__DIR__ . '/../helpers/relatorio_diario.php');
 
 $cargoUsuario = (string)($_SESSION['funcao'] ?? '');
 $cargosPermitidos = array_merge(
-    $acesso_operacional ?? [],
-    $acesso_logistico ?? [],
     $acesso_gerencial ?? [],
     $acesso_supervisao ?? []
 );
@@ -193,7 +191,24 @@ $imprimirAposSalvar = isset($_GET['imprimir']) && $_GET['imprimir'] === '1';
 $hojeRelatorio = (new DateTimeImmutable('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
 $dataInformada = $_GET['data'] ?? $hojeRelatorio;
 $dataRelatorio = is_string($dataInformada) ? $dataInformada : '';
+$numeroRevisaoRelatorio = null;
+$revisaoRelatorio = null;
+if (array_key_exists('revisao', $_GET)) {
+    $revisaoInformada = $_GET['revisao'];
+    $numeroRevisaoValidado = is_string($revisaoInformada) || is_int($revisaoInformada)
+        ? filter_var($revisaoInformada, FILTER_VALIDATE_INT)
+        : false;
+    if (($_GET['modal'] ?? '') !== '1' || $numeroRevisaoValidado === false || $numeroRevisaoValidado < 1) {
+        http_response_code(404);
+        exit('Revisão não encontrada.');
+    }
+    $numeroRevisaoRelatorio = (int)$numeroRevisaoValidado;
+}
 if (!dataRelatorioDiarioValida($dataRelatorio) || $dataRelatorio < RELATORIO_DIARIO_INICIO_CONTRATO || $dataRelatorio > $hojeRelatorio) {
+    if (($_GET['modal'] ?? '') === '1') {
+        http_response_code(404);
+        exit('Relatório não encontrado.');
+    }
     $dataRelatorio = $hojeRelatorio < RELATORIO_DIARIO_INICIO_CONTRATO
         ? RELATORIO_DIARIO_INICIO_CONTRATO
         : $hojeRelatorio;
@@ -203,9 +218,20 @@ if (!dataRelatorioDiarioValida($dataRelatorio) || $dataRelatorio < RELATORIO_DIA
 try {
     garantirTabelaRelatorioDiario($conn);
     $relatorioSalvo = buscarRelatorioDiario($conn, $dataRelatorio);
+    if ($numeroRevisaoRelatorio !== null) {
+        if ($relatorioSalvo === null) {
+            http_response_code(404);
+            exit('Relatório não encontrado.');
+        }
+        $revisaoRelatorio = buscarRevisaoRelatorioDiario($conn, $dataRelatorio, $numeroRevisaoRelatorio);
+        if ($revisaoRelatorio === null) {
+            http_response_code(404);
+            exit('Revisão não encontrada.');
+        }
+        $relatorioSalvo['dados'] = $revisaoRelatorio['dados'];
+    }
     $funcionariosAtivos = buscarFuncionariosRelatorioDiario($conn, $dataRelatorio);
     $veiculosAtivos = buscarVeiculosRelatorioDiario($conn, $dataRelatorio);
-    $relatoriosRecentes = listarRelatoriosDiarios($conn);
 } catch (RuntimeException $exception) {
     error_log('Relatório Diário: ' . $exception->getMessage());
     http_response_code(500);
@@ -215,6 +241,11 @@ try {
 $numeroControleRelatorio = $relatorioSalvo['numero_controle'] ?? null;
 $modoEdicao = $relatorioSalvo !== null && ($_GET['editar'] ?? '') === '1';
 $somenteLeitura = $relatorioSalvo !== null && !$modoEdicao;
+$modoModal = ($_GET['modal'] ?? '') === '1';
+if ($modoModal && !$somenteLeitura) {
+    http_response_code(404);
+    exit('Relatório não encontrado.');
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $relatorioSalvo !== null && !$modoEdicao) {
     http_response_code(403);
     exit('Relatório salvo em modo somente leitura. Use a opção Editar para alterá-lo.');
@@ -614,6 +645,14 @@ $camposLinhas = [
         .photo-box img { max-width:100%; max-height:165px; object-fit:contain; }
         .photo-box strong { font-size:10px; align-self:flex-start; }
         .print-only { display:none; }
+        .modal-preview { background:#fff!important; color:#202a29!important; }
+        .modal-preview::before { display:none; }
+        .modal-preview .page-wrap { max-width:none; margin:0; padding:0!important; }
+        .modal-preview .modal-hide { display:none!important; }
+        .modal-preview .panel { background:#fff; color:#202a29; border:0; box-shadow:none; }
+        .modal-preview .section-heading { color:#143c38; border-color:#d5ddda; }
+        .modal-preview .text-muted { color:#59615f!important; }
+        .modal-preview .btn-outline-light { color:#143c38; border-color:#143c38; }
         @media print {
             @page { size:A4 landscape; margin:10mm; }
             body { background:#fff!important; color:#000!important; font-size:10px; }
@@ -630,17 +669,20 @@ $camposLinhas = [
         }
     </style>
 </head>
-<body>
+<body class="<?= $modoModal ? 'modal-preview' : '' ?>">
 <main class="container page-wrap py-4">
-    <header class="heading no-print p-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <header class="heading no-print modal-hide p-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
             <h1 class="mb-1"><i class="bi bi-journal-check me-2"></i>Relatório Diário</h1>
             <div class="opacity-75"><?= $somenteLeitura ? 'Consulte o relatório salvo ou habilite a edição quando necessário.' : 'Preencha, salve e imprima o relatório no padrão do contrato.' ?></div>
         </div>
-        <a class="btn btn-outline-light" href="../dashboard.php"><i class="bi bi-arrow-left me-1"></i>Voltar ao painel</a>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-ore" href="historico.php"><i class="bi bi-clock-history me-1"></i>Histórico</a>
+            <a class="btn btn-outline-light" href="../dashboard.php"><i class="bi bi-arrow-left me-1"></i>Voltar ao painel</a>
+        </div>
     </header>
 
-    <section class="panel card no-print mb-4">
+    <section class="panel card no-print modal-hide mb-4">
         <div class="card-body">
             <form method="get" class="d-flex flex-wrap align-items-end gap-2">
                 <div>
@@ -655,41 +697,6 @@ $camposLinhas = [
         </div>
     </section>
 
-    <?php if ($relatoriosRecentes): ?>
-        <section class="panel card no-print mb-4">
-            <div class="card-body">
-                <h2 class="section-heading h5">Histórico de relatórios salvos</h2>
-                <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0">
-                        <thead><tr><th>Nº de controle</th><th>Data do relatório</th><th class="text-end">Ações</th></tr></thead>
-                        <tbody>
-                        <?php foreach ($relatoriosRecentes as $item): ?>
-                            <?php $dataHistorico = (string)$item['data_relatorio']; ?>
-                            <tr>
-                                <td><?= (int)$item['numero_controle'] ?></td>
-                                <td>
-                                    <?= escaparRelatorioDiario(date('d/m/Y', strtotime($dataHistorico))) ?>
-                                    <?php if ($dataHistorico === $dataRelatorio): ?>
-                                        <span class="badge employee-count ms-1"><?= $modoEdicao ? 'Em edição' : 'Somente leitura' ?></span>
-                                    <?php endif; ?>
-                                </td>
-                                <td class="text-end">
-                                    <a class="btn btn-sm btn-outline-ore" href="index.php?data=<?= rawurlencode($dataHistorico) ?>">
-                                        <i class="bi bi-eye me-1"></i>Visualizar
-                                    </a>
-                                    <a class="btn btn-sm btn-outline-light" href="index.php?data=<?= rawurlencode($dataHistorico) ?>&amp;editar=1">
-                                        <i class="bi bi-pencil me-1"></i>Editar
-                                    </a>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-    <?php endif; ?>
-
     <?php if ($mensagemErro !== ''): ?>
         <div class="alert alert-danger no-print" role="alert"><?= escaparRelatorioDiario($mensagemErro) ?></div>
     <?php elseif ($mensagemSucesso !== ''): ?>
@@ -700,13 +707,24 @@ $camposLinhas = [
         <section class="panel card no-print mb-4">
             <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
                 <div>
-                    <h2 class="section-heading h5 mb-1">Relatório finalizado</h2>
-                    <p class="text-muted mb-0">Este relatório está em modo somente leitura. Para alterá-lo, escolha Editar.</p>
+                    <h2 class="section-heading h5 mb-1">
+                        <?= $revisaoRelatorio !== null ? 'Revisão ' . (int)$revisaoRelatorio['numero_revisao'] : 'Relatório finalizado' ?>
+                    </h2>
+                    <?php if ($revisaoRelatorio !== null): ?>
+                        <p class="text-muted mb-0">
+                            Versão anterior à edição salva em <?= escaparRelatorioDiario(date('d/m/Y H:i', strtotime($revisaoRelatorio['revisado_em']))) ?>
+                            por <?= escaparRelatorioDiario($revisaoRelatorio['editor']) ?>.
+                        </p>
+                    <?php else: ?>
+                        <p class="text-muted mb-0">Este relatório está em modo somente leitura. Para alterá-lo, escolha Editar.</p>
+                    <?php endif; ?>
                 </div>
                 <div class="d-flex gap-2">
+                    <?php if (!$modoModal): ?>
                     <a class="btn btn-ore" href="index.php?data=<?= rawurlencode($dataRelatorio) ?>&amp;editar=1">
                         <i class="bi bi-pencil me-1"></i>Editar relatório
                     </a>
+                    <?php endif; ?>
                     <button class="btn btn-outline-light" type="button" onclick="window.print()">
                         <i class="bi bi-printer me-1"></i>Imprimir / PDF
                     </button>

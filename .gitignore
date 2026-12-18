@@ -29,6 +29,7 @@ storage/frotas/abastecimentos/
 !sql/migracao_alertas_preco_anp_abastecimento.sql
 !sql/migracao_parametros_equipamento.sql
 !sql/migracao_horarios_turno_producao.sql
+!sql/migracao_modulos_sistema.sql
 backup_*.sql
 backups/
 

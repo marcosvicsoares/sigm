@@ -5,7 +5,7 @@
  * Formato: Slide deck fullscreen navegável (teclado + clique)
  */
 require_once('../auth.php');
-checkPageAccess($acesso_gerencial);
+checkPageAccess($acesso_gerencial, true);
 require_once(__DIR__ . '/../cfg/config.php');
 require_once(__DIR__ . '/../cfg/logic.php');
 

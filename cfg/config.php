@@ -6,6 +6,7 @@
  * ⚠️ IMPORTANTE: Usar arquivo .env para credenciais
  * Nunca commitar credenciais reais no git
  */
+require_once(__DIR__ . '/../helpers/modulos.php');
 
 /**
  * Carregar variáveis de ambiente a partir de arquivos .env válidos.
@@ -498,19 +499,25 @@ function registrarLog($conn, $acao, $tabela_afetada = '', $dados_extra = '') {
 
 function registrarAuditoriaRequisicao($conn): void {
     $script = $_SERVER['SCRIPT_FILENAME'] ?? '';
-    $diretorio = $script !== '' ? basename(dirname($script)) : '';
-    $modulos = [
-        'almoxarifado', 'dp', 'frotas', 'manutencao', 'perfil', 'producao',
-        'qualidade', 'rdo', 'RelatorioDiario', 'relatorios', 'seguranca', 'treinamentos',
-    ];
+    if ($script === '') {
+        return;
+    }
 
-    if (!in_array($diretorio, $modulos, true)
+    try {
+        $modulo_requisicao = encontrarModuloDaRequisicao($conn, $script);
+    } catch (RuntimeException $e) {
+        error_log('Falha ao identificar módulo para auditoria: ' . $e->getMessage());
+        return;
+    }
+
+    if ($modulo_requisicao === null
         || (empty($_SESSION['usuario_id']) && empty($_SESSION['id']))
         || !empty($GLOBALS['SIGM_AUDIT_EXPLICIT_LOGGED'])) {
         return;
     }
 
     $arquivo = basename($script);
+    $diretorio = basename(dirname($script));
     $metodo = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
     $status = http_response_code();
     $status = is_int($status) && $status >= 100 ? $status : 200;
@@ -533,7 +540,7 @@ function registrarAuditoriaRequisicao($conn): void {
         'cadastrar_veiculo.php' => 'Cadastrou ou consultou veículos',
         'liberar_veiculo.php' => 'Liberou um veículo',
 
-        'index.php' => $diretorio === 'RelatorioDiario'
+        'index.php' => $modulo_requisicao['slug'] === 'relatorio_diario'
             ? 'Consultou o Relatório Diário'
             : 'Acessou uma página do módulo',
         'relatorio_performance.php' => 'Consultou o Relatório de Performance',

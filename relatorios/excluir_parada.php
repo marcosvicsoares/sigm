@@ -1,6 +1,6 @@
 <?php
 require_once('../auth.php');
-checkPageAccess($acesso_gerencial); 
+checkPageAccess($acesso_gerencial, true);
 require_once(__DIR__ . '/../cfg/config.php');
 
 if (isset($_GET['id']) && !empty($_GET['id'])) {

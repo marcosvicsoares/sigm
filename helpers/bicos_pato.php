@@ -28,6 +28,28 @@ function idsBicosPatoLegado(): array
     return $ids;
 }
 
+function normalizarIdObstrucao(string $id): ?string
+{
+    if (preg_match('/^F(\d{2})([LR])-B(\d{2})$/', $id, $partes) === 1) {
+        $fileira = (int)$partes[1];
+        $bico = (int)$partes[3];
+        return $fileira >= 1 && $fileira <= 22 && $bico >= 1 && $bico <= 11
+            ? sprintf('F%02d%s-B%02d', $fileira, $partes[2], $bico)
+            : null;
+    }
+
+    if (preg_match('/^F(\d{2})C$/', $id, $partes) === 1) {
+        $fileira = (int)$partes[1];
+        return $fileira >= 1 && $fileira <= 22 ? sprintf('F%02dC', $fileira) : null;
+    }
+
+    if (preg_match('/^C([1-9]|1[01])([LR])-B([1-9]|1[01])$/', $id, $partes) === 1) {
+        return sprintf('F%02d%s-B%02d', (int)$partes[1], $partes[2], (int)$partes[3]);
+    }
+
+    return null;
+}
+
 function mapaBicosPatoFormatoAtual(array $mapaBruto): bool
 {
     foreach (idsBicosPato() as $idBico) {

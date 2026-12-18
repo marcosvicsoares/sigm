@@ -763,7 +763,8 @@ if ($res_grafico) {
             </div><?php endif; ?>
         </section>
         <div class="eyebrow" style="margin:0 0 .8rem;">Módulos de segurança</div>
-        <section class="module-grid"><a href="cartao_bloqueio.php" class="module"><i
+        <section class="module-grid"><a href="APRD/index.php" class="module"><i
+                    class="bi bi-file-earmark-medical"></i><strong>APRD / APRO</strong><small>Salvar APRD ou APRO (frente e verso) com conferência por pesos.</small></a><a href="cartao_bloqueio.php" class="module"><i
                     class="bi bi-person-vcard"></i><strong>Cartão de bloqueio</strong><small>Editar, identificar e imprimir o cartão do Funcionário.</small></a><a href="../treinamentos/index.php" class="module"><i
                     class="bi bi-mortarboard"></i><strong>Matriz de treinamentos</strong><small>Catálogo, realizados,
                     planejados e conformidade.</small></a><a href="../relatorios.php" class="module"><i

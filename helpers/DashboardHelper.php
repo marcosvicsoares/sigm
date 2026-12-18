@@ -5,6 +5,8 @@
  * Centraliza funções de processamento e métricas do dashboard.
  */
 
+require_once(__DIR__ . '/bicos_pato.php');
+
 class DashboardHelper {
     public static function processarParadasUnificadas(mysqli_result $result_set): array {
         $dados = [
@@ -435,8 +437,53 @@ class DashboardHelper {
             return ['tem_obstrucao' => false, 'mapa_bicos' => [], 'mapa_configurado' => [], 'rdo_id' => null, 'data_ultima_rdo' => null];
         }
 
-        $mapa_bruto = $registro['mapa_obstrucao'] ?? '';
-        $mapa_bicos = array_filter(array_map('trim', explode(',', str_replace('|', ',', $mapa_bruto))));
+        $stmt = $conn->prepare(
+            "SELECT id, data_rdo, mapa_obstrucao
+             FROM rdo_mineracao
+             WHERE obstrucao_bicos = 1
+               AND mapa_obstrucao IS NOT NULL
+               AND mapa_obstrucao <> ''
+             ORDER BY data_rdo DESC, id DESC"
+        );
+        $stmt->execute();
+        $rdosObstruidos = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+
+        $stmt = $conn->prepare(
+            "SELECT rdo_id, nozzle_id
+             FROM rdo_bicos_pato_auditoria
+             WHERE acao = 'desobstruido'"
+        );
+        $stmt->execute();
+        $resolucoesObstrucao = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+
+        $obstrucoesResolvidas = [];
+        foreach ($resolucoesObstrucao as $resolucao) {
+            $obstrucoesResolvidas[(int)$resolucao['rdo_id'] . '|' . $resolucao['nozzle_id']] = true;
+        }
+
+        $mapa_bicos_ativos = [];
+        $data_ultima_rdo = null;
+        foreach ($rdosObstruidos as $rdoObstruido) {
+            $idsObstruidos = preg_split('/[|,]/', (string)$rdoObstruido['mapa_obstrucao']);
+            foreach ($idsObstruidos as $idObstruido) {
+                $idObstruido = normalizarIdObstrucao(trim($idObstruido));
+
+                if (
+                    $idObstruido === null
+                    || isset($obstrucoesResolvidas[(int)$rdoObstruido['id'] . '|' . $idObstruido])
+                ) {
+                    continue;
+                }
+
+                $mapa_bicos_ativos[$idObstruido] = true;
+                if ($data_ultima_rdo === null) {
+                    $data_ultima_rdo = $rdoObstruido['data_rdo'];
+                }
+            }
+        }
+        $mapa_bicos = array_keys($mapa_bicos_ativos);
 
         $mapa_configurado = [];
         $rdo_id = (int)$registro['id'];
@@ -468,11 +515,11 @@ class DashboardHelper {
         }
 
         return [
-            'tem_obstrucao' => ((int)($registro['obstrucao_bicos'] ?? 0) === 1),
+            'tem_obstrucao' => !empty($mapa_bicos),
             'mapa_bicos' => $mapa_bicos,
             'mapa_configurado' => $mapa_configurado,
             'rdo_id' => $rdo_id,
-            'data_ultima_rdo' => $registro['data_rdo'] ? date('d/m/Y', strtotime($registro['data_rdo'])) : null,
+            'data_ultima_rdo' => $data_ultima_rdo ? date('d/m/Y', strtotime($data_ultima_rdo)) : null,
         ];
     }
 

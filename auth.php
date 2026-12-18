@@ -9,6 +9,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 require_once(__DIR__ . '/cfg/config.php');
+require_once(__DIR__ . '/helpers/modulos.php');
 
 /**
  * Redireciona com fallback seguro — se headers já foram enviados,
@@ -159,10 +160,58 @@ $is_almoxarife  = is_array($acesso_almoxarife) ? in_array($funcao_atual, $acesso
 $is_restrito    = is_array($acesso_restrito) ? in_array($funcao_atual, $acesso_restrito, true) : false;
 $is_treinamentos = is_array($acesso_treinamentos) ? in_array($funcao_atual, $acesso_treinamentos, true) : false;
 
+$grupos_cargo_usuario = [];
+foreach ($grupos_acesso as $grupo => $rotulo) {
+    $cargos_grupo = ${'acesso_' . $grupo} ?? [];
+    if (is_array($cargos_grupo) && in_array($funcao_atual, $cargos_grupo, true)) {
+        $grupos_cargo_usuario[] = $grupo;
+    }
+}
+
+$GLOBALS['SIGM_MODULE_ACCESS_GRANTED'] = false;
+$GLOBALS['SIGM_MODULE_ACCESS_IS_MASTER'] = $is_master;
+$modulo_requisicao = encontrarModuloDaRequisicao($conn, (string)($_SERVER['SCRIPT_FILENAME'] ?? ''));
+if ($modulo_requisicao !== null) {
+    $modulo_ativo = (int)$modulo_requisicao['ativo'] === 1;
+    $modulo_permitido = $modulo_ativo && cargoPodeAcessarModulo(
+        $conn,
+        (int)$modulo_requisicao['id'],
+        $funcao_atual,
+        $grupos_cargo_usuario,
+        $is_master
+    );
+
+    if (!$modulo_permitido) {
+        error_log(
+            'Acesso negado ao módulo ' . $modulo_requisicao['slug']
+            . ' para o cargo ' . $funcao_atual
+            . ' em ' . ($_SERVER['REQUEST_URI'] ?? 'unknown')
+        );
+        $arquivo_requisitado = realpath((string)($_SERVER['SCRIPT_FILENAME'] ?? ''));
+        $raiz_projeto = realpath(__DIR__);
+        $caminho_relativo = $arquivo_requisitado !== false && $raiz_projeto !== false
+            ? str_replace('\\', '/', substr($arquivo_requisitado, strlen($raiz_projeto) + 1))
+            : '';
+        $diretorio_relativo = dirname($caminho_relativo);
+        $profundidade = $diretorio_relativo === '.' ? 0 : substr_count($diretorio_relativo, '/') + 1;
+        redirecionarSeguro(str_repeat('../', $profundidade) . 'dashboard.php?erro=acesso_negado');
+    }
+
+    $GLOBALS['SIGM_MODULE_ACCESS_GRANTED'] = true;
+}
+
 /**
  * 5. FUNÇÃO DE VALIDAÇÃO DE ACESSO A PÁGINAS
+ * Rotas de módulo usam o ACL do módulo; a regra local é extra apenas quando solicitada.
  */
-function checkPageAccess($grupo_autorizado) {
+function checkPageAccess($grupo_autorizado, bool $requerPermissaoEspecifica = false) {
+    if (
+        !empty($GLOBALS['SIGM_MODULE_ACCESS_GRANTED'])
+        && (!$requerPermissaoEspecifica || !empty($GLOBALS['SIGM_MODULE_ACCESS_IS_MASTER']))
+    ) {
+        return;
+    }
+
     // Acessa a função da sessão de forma segura
     $funcao_usuario = isset($_SESSION['funcao']) ? trim((string)$_SESSION['funcao']) : 'Restrito';
     $permissoes = is_array($grupo_autorizado) ? $grupo_autorizado : [];
